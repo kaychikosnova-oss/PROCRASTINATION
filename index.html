@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PROCRASTINATION — Проверь своё терпение</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0b1020;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    #game-wrapper {
+      width: 100%;
+      height: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #111827;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.65);
+    }
+
+    #hud {
+      padding: 10px 14px 8px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      z-index: 5;
+    }
+
+    #hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    #timer-badge {
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    #timer-badge.panic {
+      background: rgba(239, 68, 68, 0.24);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.65);
+      animation: pulseBadge 0.6s infinite alternate;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    #hud-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    #sound-btn,
+    #qr-open-btn {
+      background: rgba(30, 41, 59, 0.95);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #sound-btn:hover,
+    #qr-open-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 76px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .bar-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .bar-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .bar-track {
+      height: 12px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.12s linear;
+      border-radius: 999px;
+    }
+
+    #work-bar {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    #stress-bar {
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+    }
+
+    .bar-pct {
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+      color: #f1f5f9;
+    }
+
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 26, 0.82);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .card h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+
+    .card h2 {
+      font-size: 20px;
+      margin-bottom: 6px;
+      line-height: 1.25;
+    }
+
+    .card h3 {
+      font-size: 19px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      font-size: 12.5px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .pill.good {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .pill.bad {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 16px;
+    }
+
+    .primary-btn,
+    .secondary-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #ffffff;
+    }
+
+    .secondary-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .primary-btn:active,
+    .secondary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .end-emoji {
+      font-size: 40px;
+      margin-bottom: 6px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .stat-box.full {
+      grid-column: 1 / -1;
+    }
+
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .stat-val.small {
+      font-size: 14px;
+      color: #fbbf24;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .fact-box {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+      margin-bottom: 14px;
+    }
+
+    .fact-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 4px;
+    }
+
+    .fact-box p {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+
+    .end-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .qr-card #qr-img {
+      display: block;
+      margin: 10px auto;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 6px;
+    }
+
+    .qr-url {
+      font-size: 11.5px;
+      color: #94a3b8;
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+
+    #mobile-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 10px 14px 14px;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .ctrl-btn {
+      height: 50px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:active {
+      background: #334155;
+      transform: scale(0.98);
+    }
+
+    @media (min-width: 769px) and (pointer: fine) {
+      #mobile-controls {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="hud">
+      <div id="hud-top">
+        <div id="timer-badge">⏳ Время: 01:30</div>
+        <div id="hud-actions">
+          <button id="qr-open-btn" type="button" title="QR-код для запуска на телефоне">📱 QR</button>
+          <button id="sound-btn" type="button">🔊 Звук: ВКЛ</button>
+        </div>
+      </div>
+
+      <div class="bar-row">
+        <span class="bar-label">💼 Работа</span>
+        <div class="bar-track">
+          <div id="work-bar" class="bar-fill"></div>
+        </div>
+        <span id="work-pct" class="bar-pct">0%</span>
+      </div>
+
+      <div class="bar-row">
+        <span class="bar-label">🤯 Стресс</span>
+        <div class="bar-track">
+          <div id="stress-bar" class="bar-fill"></div>
+        </div>
+        <span id="stress-pct" class="bar-pct">0%</span>
+      </div>
+    </div>
+
+    <div id="canvas-container">
+      <canvas id="gameCanvas"></canvas>
+
+      <div id="start-screen" class="overlay">
+        <div class="card">
+          <h1>PROCRASTINATION</h1>
+          <p class="subtitle">
+            Проверь своё терпение — босс сыплет отвлечениями. Доведи прогресс до <b>100%</b> за <b>1:30</b> и не слови перегруз!
+          </p>
+          <div class="legend">
+            <span class="pill good">🟢 Зелёные: +11% прогресс, -10% стресс</span>
+            <span class="pill bad">🔴 Красные: -12% прогресс, +24% стресс и оглушение 1.5с</span>
+          </div>
+          <p class="hint">
+            ПК: <b>← →</b> или <b>A / D</b> (<b>Ф / В</b>) · Телефон: <b>свайп по полю</b> или <b>кнопки снизу</b>
+          </p>
+          <button id="start-btn" class="primary-btn" type="button">Начать раунд</button>
+        </div>
+      </div>
+
+      <div id="end-screen" class="overlay hidden">
+        <div class="card">
+          <div id="end-emoji" class="end-emoji">🏆</div>
+          <h2 id="end-title">ИТОГ</h2>
+          <p id="end-subtitle" class="subtitle"></p>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-val" id="stat-work">0%</div>
+              <div class="stat-lbl">Прогресс задачи</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-val" id="stat-hits">0</div>
+              <div class="stat-lbl">Сколько раз ошибся</div>
+            </div>
+            <div class="stat-box full">
+              <div class="stat-val small" id="stat-nemesis">—</div>
+              <div class="stat-lbl">Главный враг фокуса</div>
+            </div>
+          </div>
+
+          <div class="fact-box">
+            <div class="fact-title">💬 Цитата / мысль</div>
+            <p id="psych-fact"></p>
+          </div>
+
+          <div class="end-actions">
+            <button id="restart-btn" class="primary-btn" type="button">Сыграть ещё</button>
+            <button id="end-qr-btn" class="secondary-btn" type="button">📱 QR для группы</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="qr-screen" class="overlay hidden">
+        <div class="card qr-card">
+          <h3>📱 Открыть на телефоне</h3>
+          <p class="subtitle">Наведи камеру телефона на QR-код, чтобы запустить игру.</p>
+          <img id="qr-img" alt="QR-код игры" width="220" height="220" />
+          <p id="qr-url-text" class="qr-url"></p>
+          <button id="qr-close-btn" class="secondary-btn" type="button">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-controls">
+      <button id="btn-left" class="ctrl-btn" type="button" aria-label="Влево">◀</button>
+      <button id="btn-right" class="ctrl-btn" type="button" aria-label="Вправо">▶</button>
+    </div>
+  </div>
+
+  <script>
+    const GOOD_CHIME_URL = 'https://s85.online-audio-converter.com/aconv/d/s85a2fR8ZW9LoL0_mp3_aFXY20hW.mp3';
+    const FOCUS_BLIP_URL = '';
+    const BAD_WAH_URL = 'https://s85.online-audio-converter.com/aconv/d/s85a8MinJ1Q2aPv_mp3_aOi1f8Oi.mp3';
+    const STUN_GRUNT_URL = 'https://s85.online-audio-converter.com/aconv/d/s85a8MinJ1Q2aPv_mp3_aOi1f8Oi.mp3';
+    const BGM_LOOP_URL = 'https://s85.online-audio-converter.com/aconv/d/s85absNgijdGI1I_mp3_aARROTMo.mp3';
+
+    const OFFICE_BG_URL = 'https://i.postimg.cc/Hk73XnP1/Bez-nazvania-(2).jpg';
+    const PLAYER_IMG_URL = 'https://i.postimg.cc/520WVB0S/vmesto-celovecka.jpg';
+    const BOSS_IMG_URL = "https://i.postimg.cc/ZKb1886M/vmesto-obz'any.jpg";
+
+    const officeBgImg = new Image();
+    let officeBgLoaded = false;
+    if (OFFICE_BG_URL) {
+      officeBgImg.crossOrigin = 'anonymous';
+      officeBgImg.onload = () => { officeBgLoaded = true; };
+      officeBgImg.onerror = () => { officeBgLoaded = false; };
+      officeBgImg.src = OFFICE_BG_URL;
+    }
+
+    const playerImg = new Image();
+    let playerImgLoaded = false;
+    if (PLAYER_IMG_URL) {
+      playerImg.crossOrigin = 'anonymous';
+      playerImg.onload = () => { playerImgLoaded = true; };
+      playerImg.onerror = () => { playerImgLoaded = false; };
+      playerImg.src = PLAYER_IMG_URL;
+    }
+
+    const bossImg = new Image();
+    let bossImgLoaded = false;
+    if (BOSS_IMG_URL) {
+      bossImg.crossOrigin = 'anonymous';
+      bossImg.onload = () => { bossImgLoaded = true; };
+      bossImg.onerror = () => { bossImgLoaded = false; };
+      bossImg.src = BOSS_IMG_URL;
+    }
+
+    const SOUND_LEVELS = {
+      goodChime: 0.65,
+      focusBlip: 0.22,
+      badWah: 0.70,
+      stunGrunt: 0.60,
+      bgmNormal: 0.12,
+      bgmPanic: 0.16
+    };
+
+    function createSoundPlayer(url, { loop = false, volume = 0.6 } = {}) {
+      if (!url) return null;
+      const audio = new Audio(url);
+      audio.loop = loop;
+      audio.volume = volume;
+      return audio;
+    }
+
+    const soundBank = {
+      goodChime: createSoundPlayer(GOOD_CHIME_URL, { volume: SOUND_LEVELS.goodChime }),
+      focusBlip: createSoundPlayer(FOCUS_BLIP_URL, { volume: SOUND_LEVELS.focusBlip }),
+      badWah: createSoundPlayer(BAD_WAH_URL, { volume: SOUND_LEVELS.badWah }),
+      stunGrunt: createSoundPlayer(STUN_GRUNT_URL, { volume: SOUND_LEVELS.stunGrunt }),
+      bgmLoop: createSoundPlayer(BGM_LOOP_URL, { loop: true, volume: SOUND_LEVELS.bgmNormal })
+    };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const officeSceneCanvas = document.createElement('canvas');
+    const officeSceneCtx = officeSceneCanvas.getContext('2d');
+
+    function buildOfficeScene() {
+      officeSceneCanvas.width = Math.max(1, canvas.width);
+      officeSceneCanvas.height = Math.max(1, canvas.height);
+
+      const w = officeSceneCanvas.width;
+      const h = officeSceneCanvas.height;
+
+      const wallGrad = officeSceneCtx.createLinearGradient(0, 0, 0, h * 0.72);
+      wallGrad.addColorStop(0, '#334155');
+      wallGrad.addColorStop(1, '#1e293b');
+      officeSceneCtx.fillStyle = wallGrad;
+      officeSceneCtx.fillRect(0, 0, w, h * 0.72);
+
+      const floorGrad = officeSceneCtx.createLinearGradient(0, h * 0.72, 0, h);
+      floorGrad.addColorStop(0, '#27303f');
+      floorGrad.addColorStop(1, '#161c26');
+      officeSceneCtx.fillStyle = floorGrad;
+      officeSceneCtx.fillRect(0, h * 0.72, w, h * 0.28);
+
+      officeSceneCtx.fillStyle = '#0f172a';
+      officeSceneCtx.fillRect(0, h * 0.715, w, 5);
+
+      const winX = w * 0.54;
+      const winY = h * 0.14;
+      const winW = w * 0.36;
+      const winH = h * 0.24;
+
+      officeSceneCtx.fillStyle = '#94a3b8';
+      officeSceneCtx.fillRect(winX - 4, winY - 4, winW + 8, winH + 8);
+
+      const skyGrad = officeSceneCtx.createLinearGradient(winX, winY, winX, winY + winH);
+      skyGrad.addColorStop(0, '#bae6fd');
+      skyGrad.addColorStop(1, '#e0f2fe');
+      officeSceneCtx.fillStyle = skyGrad;
+      officeSceneCtx.fillRect(winX, winY, winW, winH);
+
+      officeSceneCtx.fillStyle = '#475569';
+      officeSceneCtx.fillRect(winX + winW * 0.5 - 2, winY, 4, winH);
+      officeSceneCtx.fillRect(winX, winY + winH * 0.5 - 2, winW, 4);
+
+      const cabX = w * 0.06;
+      const cabY = h * 0.20;
+      const cabW = w * 0.26;
+      const cabH = h * 0.32;
+      officeSceneCtx.fillStyle = '#475569';
+      officeSceneCtx.fillRect(cabX, cabY, cabW, cabH);
+      officeSceneCtx.strokeStyle = '#64748b';
+      officeSceneCtx.lineWidth = 2;
+      officeSceneCtx.strokeRect(cabX, cabY, cabW, cabH);
+
+      for (let s = 1; s <= 2; s++) {
+        const sy = cabY + (cabH / 3) * s;
+        officeSceneCtx.fillStyle = '#334155';
+        officeSceneCtx.fillRect(cabX, sy, cabW, 3);
+      }
+      const binderColors = ['#0284c7', '#0d9488', '#b45309', '#64748b'];
+      for (let b = 0; b < 4; b++) {
+        officeSceneCtx.fillStyle = binderColors[b % binderColors.length];
+        officeSceneCtx.fillRect(cabX + 10 + b * 16, cabY + cabH / 3 - 24, 12, 22);
+      }
+
+      const deskY = h * 0.62;
+      officeSceneCtx.fillStyle = '#64748b';
+      officeSceneCtx.fillRect(w * 0.05, deskY, w * 0.38, 10);
+      officeSceneCtx.fillStyle = '#334155';
+      officeSceneCtx.fillRect(w * 0.08, deskY + 10, 8, h * 0.14);
+      officeSceneCtx.fillRect(w * 0.38, deskY + 10, 8, h * 0.14);
+
+      officeSceneCtx.fillStyle = '#0f172a';
+      officeSceneCtx.fillRect(w * 0.16, deskY - 34, 44, 28);
+      officeSceneCtx.fillStyle = '#38bdf8';
+      officeSceneCtx.fillRect(w * 0.16 + 3, deskY - 31, 38, 22);
+      officeSceneCtx.fillStyle = '#475569';
+      officeSceneCtx.fillRect(w * 0.16 + 18, deskY - 6, 8, 6);
+
+      officeSceneCtx.fillStyle = '#64748b';
+      officeSceneCtx.fillRect(w * 0.54, deskY + 8, w * 0.40, 10);
+      officeSceneCtx.fillStyle = '#334155';
+      officeSceneCtx.fillRect(w * 0.57, deskY + 18, 8, h * 0.13);
+      officeSceneCtx.fillRect(w * 0.89, deskY + 18, 8, h * 0.13);
+
+      officeSceneCtx.strokeStyle = '#94a3b8';
+      officeSceneCtx.lineWidth = 3;
+      officeSceneCtx.beginPath();
+      officeSceneCtx.moveTo(w * 0.82, deskY + 8);
+      officeSceneCtx.lineTo(w * 0.78, deskY - 18);
+      officeSceneCtx.lineTo(w * 0.72, deskY - 22);
+      officeSceneCtx.stroke();
+
+      officeSceneCtx.fillStyle = '#f59e0b';
+      officeSceneCtx.beginPath();
+      officeSceneCtx.arc(w * 0.72, deskY - 20, 7, 0, Math.PI * 2);
+      officeSceneCtx.fill();
+
+      officeSceneCtx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+      officeSceneCtx.fillRect(0, 0, w, h);
+    }
+
+    let audioCtx = null;
+    let masterGain = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.75;
+          masterGain.connect(audioCtx.destination);
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playOneShot(customAudio, volume, fallbackFn) {
+      if (!soundEnabled) return;
+      if (customAudio) {
+        const clone = customAudio.cloneNode();
+        clone.volume = Math.max(0, Math.min(1, volume));
+        clone.play().catch(() => {
+          if (typeof fallbackFn === 'function') fallbackFn();
+        });
+        return;
+      }
+      if (typeof fallbackFn === 'function') fallbackFn();
+    }
+
+    function syncBgmState(isPanicMode = false) {
+      const bgm = soundBank.bgmLoop;
+      if (!bgm) return;
+      if (!soundEnabled || !isPlaying) {
+        bgm.pause();
+        return;
+      }
+      bgm.volume = isPanicMode ? SOUND_LEVELS.bgmPanic : SOUND_LEVELS.bgmNormal;
+      bgm.playbackRate = isPanicMode ? 1.06 : 1.0;
+      bgm.play().catch(() => {});
+    }
+
+    function stopBgm() {
+      if (!soundBank.bgmLoop) return;
+      soundBank.bgmLoop.pause();
+      soundBank.bgmLoop.currentTime = 0;
+    }
+
+    function playGoodChime() {
+      playOneShot(soundBank.goodChime, SOUND_LEVELS.goodChime, () => {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio || !masterGain) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      });
+    }
+
+    function playFocusBlip() {
+      playOneShot(soundBank.focusBlip, SOUND_LEVELS.focusBlip, () => {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio || !masterGain) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(660, now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      });
+    }
+
+    function playBadWah() {
+      playOneShot(soundBank.badWah, SOUND_LEVELS.badWah, () => {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio || !masterGain) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(290, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.34);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.37);
+      });
+    }
+
+    function playStunGrunt() {
+      playOneShot(soundBank.stunGrunt, SOUND_LEVELS.stunGrunt, () => {
+        const ctxAudio = ensureAudio();
+        if (!ctxAudio || !masterGain) return;
+        const now = ctxAudio.currentTime;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.18);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      });
+    }
+
+    const startScreen = document.getElementById('start-screen');
+    const endScreen = document.getElementById('end-screen');
+    const qrScreen = document.getElementById('qr-screen');
+    const timerBadge = document.getElementById('timer-badge');
+    const workBar = document.getElementById('work-bar');
+    const stressBar = document.getElementById('stress-bar');
+    const workPct = document.getElementById('work-pct');
+    const stressPct = document.getElementById('stress-pct');
+    const soundBtn = document.getElementById('sound-btn');
+
+    const BAD_LABELS = [
+      'ЛЕНЬ', 'ПОИГРАЙ', 'ТИКТОК', 'ЕЩЁ 5 МИН',
+      'СЕРИАЛ', 'ПЕРЕКУС', 'УБОРКА', 'ЮТУБ', 'СОЦСЕТИ', 'ЗАВТРА'
+    ];
+    const GOOD_LABELS = ['ФОКУС', 'ПЛАН', 'ТАЙМЕР 25м', 'БЕЗ ТЕЛЕФОНА'];
+
+    const PSYCH_FACTS = [
+      '«Прокрастинация — это не лень, а проблема регуляции эмоций: мозг пытается быстро уйти от скуки или страха ошибки к лёгкому дофамину.»',
+      '«Правило 5 минут: самое сильное сопротивление бывает перед стартом. Стоит начать на 5 минут — включается эффект Зейгарник.»',
+      '«После одного отвлечения на уведомление мозгу требуется в среднем от 10 до 23 минут, чтобы вернуть прежнюю глубину фокуса.»',
+      '«Перфекционизм часто маскируется под подготовку: страх сделать неидеально мешает начать работу заранее.»'
+    ];
+
+    const ROUND_DURATION = 90;
+    const STUN_DURATION = 1.5;
+    const TRACK_MARGIN = 2;
+
+    let animationId;
+    let lastTime = 0;
+    let isPlaying = false;
+
+    let timeLeft = ROUND_DURATION;
+    let secondAccumulator = 0;
+    let workProgress = 0;
+    let stressLevel = 0;
+    let spawnTimer = 0;
+    let hitCounts = {};
+    let totalHits = 0;
+    let floatingTexts = [];
+
+    const player = {
+      x: 0,
+      y: 0,
+      width: 60,
+      height: 60,
+      speed: 370,
+      stunTimer: 0
+    };
+
+    const boss = {
+      x: 100,
+      y: 54,
+      width: 104,
+      height: 76,
+      dir: 1,
+      speed: 185
+    };
+
+    let items = [];
+    const keys = { left: false, right: false };
+
+    function resizeCanvas() {
+      const container = document.getElementById('canvas-container');
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+      player.y = canvas.height - player.height - 16;
+      if (!isPlaying) {
+        player.x = canvas.width / 2 - player.width / 2;
+        boss.x = canvas.width / 2;
+      }
+      buildOfficeScene();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') keys.right = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') keys.right = false;
+    });
+
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+
+    const bindHold = (el, keyName) => {
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); keys[keyName] = true; });
+      el.addEventListener('pointerup', () => { keys[keyName] = false; });
+      el.addEventListener('pointerleave', () => { keys[keyName] = false; });
+      el.addEventListener('pointercancel', () => { keys[keyName] = false; });
+    };
+    bindHold(btnLeft, 'left');
+    bindHold(btnRight, 'right');
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isPlaying || (e.buttons === 0 && e.pointerType === 'mouse')) return;
+      const rect = canvas.getBoundingClientRect();
+      const touchX = e.clientX - rect.left;
+      player.x = Math.max(TRACK_MARGIN, Math.min(canvas.width - player.width - TRACK_MARGIN, touchX - player.width / 2));
+    });
+
+    function formatClock(sec) {
+      const clamped = Math.max(0, Math.ceil(sec));
+      const mins = Math.floor(clamped / 60);
+      const rem = clamped % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function startGame() {
+      ensureAudio();
+      resizeCanvas();
+      timeLeft = ROUND_DURATION;
+      secondAccumulator = 0;
+      workProgress = 0;
+      stressLevel = 0;
+      spawnTimer = 0;
+      items = [];
+      floatingTexts = [];
+      hitCounts = {};
+      totalHits = 0;
+      player.x = canvas.width / 2 - player.width / 2;
+      player.stunTimer = 0;
+      boss.x = canvas.width / 2;
+
+      startScreen.classList.add('hidden');
+      endScreen.classList.add('hidden');
+      isPlaying = true;
+      if (soundBank.bgmLoop) {
+        soundBank.bgmLoop.currentTime = 0;
+      }
+      syncBgmState(false);
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function spawnItem(isPanicMode) {
+      const isGood = Math.random() < 0.24;
+      const label = isGood
+        ? GOOD_LABELS[Math.floor(Math.random() * GOOD_LABELS.length)]
+        : BAD_LABELS[Math.floor(Math.random() * BAD_LABELS.length)];
+
+      const width = Math.max(66, label.length * 9 + 18);
+      const height = 28;
+      const spawnX = Math.max(10, Math.min(canvas.width - width - 10, boss.x - width / 2));
+
+      const speed = (isPanicMode ? 275 : 210) + Math.random() * 75;
+
+      items.push({
+        x: spawnX,
+        y: boss.y + boss.height * 0.45,
+        width,
+        height,
+        label,
+        isGood,
+        speed
+      });
+    }
+
+    function addFloatingText(text, x, y, color, offsetY = 0) {
+      floatingTexts.push({ text, x, y: y + offsetY, color, alpha: 1 });
+    }
+
+    function update(dt) {
+      const isPanicMode = timeLeft <= 15;
+      syncBgmState(isPanicMode);
+
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        finishGame();
+        return;
+      }
+
+      secondAccumulator += dt;
+      while (secondAccumulator >= 1) {
+        secondAccumulator -= 1;
+        if (player.stunTimer <= 0) {
+          const perSecGain = isPanicMode ? 2.2 : 1.4;
+          workProgress = Math.min(100, workProgress + perSecGain);
+          playFocusBlip();
+          addFloatingText(`+${perSecGain.toFixed(1)}%`, player.x + player.width / 2, player.y - 12, '#ffffff', 0);
+        }
+      }
+
+      if (workProgress >= 100) {
+        finishGame();
+        return;
+      }
+
+      const currentBossSpeed = isPanicMode ? boss.speed * 1.55 : boss.speed;
+      boss.x += boss.dir * currentBossSpeed * dt;
+      const halfBoss = boss.width * 0.5;
+      if (boss.x < halfBoss + TRACK_MARGIN) {
+        boss.x = halfBoss + TRACK_MARGIN;
+        boss.dir = 1;
+      } else if (boss.x > canvas.width - halfBoss - TRACK_MARGIN) {
+        boss.x = canvas.width - halfBoss - TRACK_MARGIN;
+        boss.dir = -1;
+      }
+      if (Math.random() < 0.015) boss.dir *= -1;
+
+      spawnTimer += dt;
+      const spawnInterval = isPanicMode ? 0.52 : 0.74;
+      if (spawnTimer >= spawnInterval) {
+        spawnTimer = 0;
+        spawnItem(isPanicMode);
+      }
+
+      if (player.stunTimer > 0) {
+        player.stunTimer = Math.max(0, player.stunTimer - dt);
+      }
+
+      const moveSpeed = player.stunTimer > 0 ? player.speed * 0.35 : player.speed;
+      if (keys.left) player.x -= moveSpeed * dt;
+      if (keys.right) player.x += moveSpeed * dt;
+      player.x = Math.max(TRACK_MARGIN, Math.min(canvas.width - player.width - TRACK_MARGIN, player.x));
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += it.speed * dt;
+
+        if (
+          it.x < player.x + player.width &&
+          it.x + it.width > player.x &&
+          it.y < player.y + player.height &&
+          it.y + it.height > player.y
+        ) {
+          if (it.isGood) {
+            workProgress = Math.min(100, workProgress + 11);
+            stressLevel = Math.max(0, stressLevel - 10);
+            playGoodChime();
+            addFloatingText('+11% ПРОГРЕСС!', player.x + player.width / 2, player.y - 12, '#86efac', -22);
+          } else {
+            stressLevel = Math.min(100, stressLevel + 24);
+            workProgress = Math.max(0, workProgress - 12);
+            player.stunTimer = STUN_DURATION;
+            totalHits++;
+            hitCounts[it.label] = (hitCounts[it.label] || 0) + 1;
+            playBadWah();
+            playStunGrunt();
+            addFloatingText(`-12% ${it.label}!`, player.x + player.width / 2, player.y - 12, '#fca5a5', -22);
+          }
+          items.splice(i, 1);
+          continue;
+        }
+
+        if (it.y > canvas.height + 40) {
+          items.splice(i, 1);
+        }
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y -= 36 * dt;
+        floatingTexts[i].alpha -= 1.15 * dt;
+        if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
+      }
+
+      if (stressLevel >= 100) {
+        finishGame();
+        return;
+      }
+
+      const clockText = formatClock(timeLeft);
+      timerBadge.textContent = isPanicMode
+        ? `🔥 ФИНАЛ! ${clockText}`
+        : `⏳ Время: ${clockText}`;
+      timerBadge.classList.toggle('panic', isPanicMode);
+
+      workBar.style.width = `${Math.round(workProgress)}%`;
+      workPct.textContent = `${Math.round(workProgress)}%`;
+
+      stressBar.style.width = `${Math.round(stressLevel)}%`;
+      stressPct.textContent = `${Math.round(stressLevel)}%`;
+    }
+
+    function drawBoss() {
+      const w = boss.width;
+      const h = boss.height;
+      const x = boss.x - w / 2;
+      const y = boss.y - h / 2 + 6;
+
+      if (bossImgLoaded) {
+        ctx.save();
+        roundRect(ctx, x, y, w, h, 14);
+        ctx.clip();
+        ctx.drawImage(bossImg, x, y, w, h);
+        ctx.restore();
+      } else {
+        ctx.save();
+        const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+        grad.addColorStop(0, '#b45309');
+        grad.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = grad;
+        roundRect(ctx, x, y, w, h, 14);
+        ctx.fill();
+
+        ctx.font = '42px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🦁', boss.x, y + h * 0.42);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9.5px sans-serif';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 4;
+        ctx.fillText('БОСС ЛЕВ', boss.x, y + h - 10);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, x, y, w, h, 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlayer() {
+      const isStunned = player.stunTimer > 0;
+
+      if (playerImgLoaded) {
+        ctx.save();
+        if (isStunned) ctx.globalAlpha = 0.8;
+        roundRect(ctx, player.x, player.y, player.width, player.height, 12);
+        ctx.clip();
+        ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+        ctx.restore();
+      } else {
+        ctx.save();
+        if (isStunned) ctx.globalAlpha = 0.85;
+        const grad = ctx.createLinearGradient(player.x, player.y, player.x + player.width, player.y + player.height);
+        grad.addColorStop(0, isStunned ? '#c2410c' : '#be185d');
+        grad.addColorStop(1, isStunned ? '#991b1b' : '#0369a1');
+        ctx.fillStyle = grad;
+        roundRect(ctx, player.x, player.y, player.width, player.height, 12);
+        ctx.fill();
+
+        ctx.font = '28px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isStunned ? '😵‍💫' : '🦄', player.x + player.width / 2, player.y + player.height * 0.45);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 8.5px sans-serif';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 4;
+        ctx.fillText('ПАУК-ХОМЯК', player.x + player.width / 2, player.y + player.height - 8);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.strokeStyle = isStunned ? '#fde047' : '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, player.x, player.y, player.width, player.height, 12);
+      ctx.stroke();
+      ctx.restore();
+
+      if (isStunned) {
+        ctx.save();
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.lineWidth = 3;
+        ctx.textAlign = 'center';
+        const stunText = `💫 ${player.stunTimer.toFixed(1)}с`;
+        ctx.strokeText(stunText, player.x + player.width / 2, player.y - 10);
+        ctx.fillText(stunText, player.x + player.width / 2, player.y - 10);
+        ctx.restore();
+      }
+    }
+
+    function draw() {
+      if (officeBgLoaded) {
+        ctx.drawImage(officeBgImg, 0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.drawImage(officeSceneCanvas, 0, 0, canvas.width, canvas.height);
+      }
+
+      const trackY = player.y + player.height + 6;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(TRACK_MARGIN + 4, trackY);
+      ctx.lineTo(canvas.width - TRACK_MARGIN - 4, trackY);
+      ctx.stroke();
+      ctx.restore();
+
+      drawBoss();
+
+      items.forEach((it) => {
+        ctx.fillStyle = it.isGood ? '#15803d' : '#b91c1c';
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.8;
+
+        roundRect(ctx, it.x, it.y, it.width, it.height, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = 2.8;
+        ctx.font = 'bold 10.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeText(it.label, it.x + it.width / 2, it.y + it.height / 2 + 0.5);
+        ctx.fillText(it.label, it.x + it.width / 2, it.y + it.height / 2 + 0.5);
+        ctx.restore();
+      });
+
+      drawPlayer();
+
+      floatingTexts.forEach((ft) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function gameLoop(now) {
+      if (!isPlaying) return;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      update(dt);
+      draw();
+
+      if (isPlaying) {
+        animationId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function finishGame() {
+      isPlaying = false;
+      cancelAnimationFrame(animationId);
+      stopBgm();
+
+      const finalWork = Math.round(workProgress);
+      const endEmoji = document.getElementById('end-emoji');
+      const endTitle = document.getElementById('end-title');
+      const endSubtitle = document.getElementById('end-subtitle');
+
+      if (finalWork >= 100) {
+        endEmoji.textContent = '🏆';
+        endTitle.textContent = 'А2-С и KAYCHIK ПОЗДРАВЛЯЕМ С ВЫИГРЫШЕМ';
+        endSubtitle.textContent = 'ПЛЮС ВАЙБ ☀️';
+      } else if (stressLevel >= 100) {
+        endEmoji.textContent = '🤯';
+        endTitle.textContent = 'ВЫГОРАНИЕ И ПЕРЕГРУЗ';
+        endSubtitle.textContent = 'Слишком много отвлечений подряд — стресс дошёл до максимума.';
+      } else if (finalWork >= 60) {
+        endEmoji.textContent = '😅';
+        endTitle.textContent = 'ПОЧТИ ГОТОВО!';
+        endSubtitle.textContent = 'Хороший прогресс, но до 100% чуть-чуть не хватило.';
+      } else {
+        endEmoji.textContent = '🦁';
+        endTitle.textContent = 'ПРОКРАСТИНАЦИЯ ВЗЯЛА ВЕРХ';
+        endSubtitle.textContent = 'Время вышло, а отвлечения сбивали темп.';
+      }
+
+      let nemesis = 'Нет (идеальный фокус!)';
+      let maxHits = 0;
+      for (const [key, count] of Object.entries(hitCounts)) {
+        if (count > maxHits) {
+          maxHits = count;
+          nemesis = `${key} (${count} раз)`;
+        }
+      }
+
+      document.getElementById('stat-work').textContent = `${finalWork}%`;
+      document.getElementById('stat-hits').textContent = totalHits;
+      document.getElementById('stat-nemesis').textContent = nemesis;
+      document.getElementById('psych-fact').textContent =
+        PSYCH_FACTS[Math.floor(Math.random() * PSYCH_FACTS.length)];
+
+      endScreen.classList.remove('hidden');
+    }
+
+    function openQR() {
+      const currentUrl = window.location.href;
+      const qrImg = document.getElementById('qr-img');
+      const qrUrlText = document.getElementById('qr-url-text');
+
+      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(currentUrl)}`;
+      qrUrlText.textContent = currentUrl.startsWith('file://')
+        ? 'Сейчас игра открыта локально. После загрузки на Netlify здесь появится ссылка для группы.'
+        : currentUrl;
+
+      qrScreen.classList.remove('hidden');
+    }
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+      if (soundEnabled) {
+        ensureAudio();
+        syncBgmState(timeLeft <= 15);
+      } else {
+        syncBgmState(false);
+      }
+    });
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+    document.getElementById('qr-open-btn').addEventListener('click', openQR);
+    document.getElementById('end-qr-btn').addEventListener('click', openQR);
+    document.getElementById('qr-close-btn').addEventListener('click', () => {
+      qrScreen.classList.add('hidden');
+    });
+  </script>
+</body>
+</html>
